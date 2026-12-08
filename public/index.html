@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E6B78">
+<title>Wire Pull Chart</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/app.css">
+<style>
+main{max-width:900px;margin:0 auto;padding:28px 16px 60px;display:grid;gap:22px}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;color:var(--accent);font-size:14px}
+h1{font-size:clamp(32px,7vw,48px)}
+h2{font-size:24px}
+.rows{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:6px;background:var(--sheet)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:12px 14px;border-bottom:1px solid var(--soft);align-items:center}
+.row:last-child{border-bottom:0}
+.row a.t{font-family:var(--display);font-size:20px;font-weight:600;color:var(--ink);text-decoration:none}
+.row a.t:hover{color:var(--accent)}
+.nums{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted)}.nums b{color:var(--ink)}
+.nums .bad b{color:var(--red)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts .btn{min-height:40px;padding:4px 12px;font-size:14px}
+.bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;grid-column:1/-1}.bar i{display:block;height:100%;background:var(--accent)}
+.msg{grid-column:1/-1;font-size:14px}
+@media(max-width:600px){.row{grid-template-columns:1fr}}
+</style>
+</head><body>
+<main>
+  <div><div class="eyebrow">SWEETWATER INTEGRATION</div><h1>Wire Pull Chart</h1>
+    <p class="note" style="margin-top:6px">Field pull schedule and cable test report. Each job has its own link and PIN from the project manager.</p></div>
+
+  <section style="display:grid;gap:10px">
+    <h2>On this device</h2>
+    <div id="mine"></div>
+  </section>
+
+  <section style="display:grid;gap:10px">
+    <h2>All projects <span class="note" style="font-family:var(--body);font-size:14px;font-weight:400">· admin</span></h2>
+    <form id="keyForm" style="display:flex;gap:8px;flex-wrap:wrap;max-width:520px">
+      <input class="in" id="key" type="password" placeholder="Admin key" autocomplete="current-password" style="flex:1 1 200px" aria-label="Admin key">
+      <button class="btn" type="submit">Show projects</button>
+    </form>
+    <div class="err" id="err" role="alert"></div>
+    <div id="all"></div>
+    <p class="note">New projects arrive from the Wire Pull Chart Builder in Claude: build the chart, review it, then use Push to field app.</p>
+  </section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}},del(k){try{localStorage.removeItem(k);}catch{}}};
+const mine=[]; try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("wpc:data:")){const d=LS.get(k,null);if(d?.meta)mine.push({slug:k.slice(9),name:d.meta.project.projectName,num:d.meta.project.projectNumber,q:(LS.get("wpc:q:"+k.slice(9),[])||[]).length});}}}catch{}
+$("#mine").innerHTML=mine.length?`<div class="rows">${mine.map(p=>`<div class="row"><div><a class="t" href="/p/${encodeURIComponent(p.slug)}">${esc(p.name)}</a><div class="nums">${p.num?`<span>Job ${esc(p.num)}</span>`:""}${p.q?`<span class="bad"><b>${p.q}</b> changes not sent yet</span>`:""}</div></div><div class="acts"><a class="btn" href="/p/${encodeURIComponent(p.slug)}">Open</a></div></div>`).join("")}</div>`
+  :`<p class="note">No projects opened on this device yet. Open the link your PM sent you.</p>`;
+
+let key=LS.get("wpc:admin",""); $("#key").value=key;
+async function adm(path,opt={}){const r=await fetch(path,{...opt,headers:{"content-type":"application/json","x-admin-key":key,...(opt.headers||{})},cache:"no-store"});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Request failed");return j;}
+async function loadAll(){
+  $("#err").textContent=""; $("#all").innerHTML=`<p class="note">Loading…</p>`;
+  try{
+    const j=await adm("/api/admin/projects"); LS.set("wpc:admin",key);
+    if(!j.projects.length){$("#all").innerHTML=`<p class="note">No projects yet.</p>`;return;}
+    $("#all").innerHTML=`<div class="rows">${j.projects.map(p=>{const pct=p.toPull?Math.round(100*p.pulled/p.toPull):0;return `<div class="row" data-s="${esc(p.slug)}">
+      <div><a class="t" href="/p/${encodeURIComponent(p.slug)}">${esc(p.name)}</a>
+      <div class="nums">${p.number?`<span>Job ${esc(p.number)}</span>`:""}<span><b>${p.cables}</b> cables</span><span><b>${p.pulled}/${p.toPull}</b> pulled</span><span><b>${p.terminated}</b> terminated</span><span><b>${p.passed}</b> passed</span>${p.failed?`<span class="bad"><b>${p.failed}</b> failed</span>`:""}<span>Rev ${p.revision}</span><span>Last field edit ${p.savedAt?new Date(p.savedAt).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"none"}</span></div></div>
+      <div class="acts"><button class="btn ghost" type="button" data-a="copy">Copy link</button><button class="btn ghost" type="button" data-a="pin">New PIN</button><button class="btn danger" type="button" data-a="del">Remove</button></div>
+      <div class="bar"><i style="width:${pct}%"></i></div><div class="msg note"></div></div>`;}).join("")}</div>`;
+  }catch(e){$("#all").innerHTML="";$("#err").textContent=e.message;}
+}
+$("#keyForm").addEventListener("submit",e=>{e.preventDefault();key=$("#key").value.trim();if(key)loadAll();});
+$("#all").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]"); if(!b)return; const row=b.closest(".row"), slug=row.dataset.s, msg=row.querySelector(".msg");
+  const url=location.origin+"/p/"+slug;
+  if(b.dataset.a==="copy"){try{await navigator.clipboard.writeText(url);msg.textContent="Link copied. The PIN isn't stored in a form anyone can read back, so send the PIN you set, or set a new one.";}catch{msg.textContent=url;}}
+  if(b.dataset.a==="pin"){
+    msg.innerHTML=`<form style="display:flex;gap:8px;flex-wrap:wrap"><input class="in" inputmode="numeric" pattern="[0-9]{4,8}" required placeholder="New 4 to 8 digit PIN" style="max-width:220px" aria-label="New PIN"><button class="btn" type="submit">Save PIN</button></form><span class="note">Techs already signed in will be asked for the new PIN.</span>`;
+    msg.querySelector("form").onsubmit=async ev=>{ev.preventDefault();const pin=msg.querySelector("input").value.trim();try{await adm("/api/admin/projects",{method:"POST",body:JSON.stringify({slug,pin})});msg.textContent=`PIN changed to ${pin}.`;}catch(er){msg.textContent=er.message;}};
+  }
+  if(b.dataset.a==="del"){
+    msg.innerHTML=`Remove this project and all field entries for everyone? This can't be undone. <button class="btn danger" type="button">Remove for good</button>`;
+    msg.querySelector("button").onclick=async()=>{try{await adm("/api/admin/projects?slug="+encodeURIComponent(slug),{method:"DELETE"});row.remove();}catch(er){msg.textContent=er.message;}};
+  }
+});
+if(key)loadAll();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+}
+</script>
+</body></html>

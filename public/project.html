@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E6B78">
+<title>Wire Pull Chart</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/app.css">
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--sheet);border-bottom:1.5px solid var(--ink);padding-top:env(safe-area-inset-top)}
+.tb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0 8px}
+.tb h1{font-size:clamp(22px,5vw,30px)}
+.sub{font-size:13px;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap}
+.sync{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--green-soft);color:var(--green);white-space:nowrap;border:0;min-height:32px;cursor:pointer}
+.sync.wait{background:var(--amber-soft);color:var(--amber)}.sync.off{background:var(--red-soft);color:var(--red)}
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:10px}
+.m{display:flex;flex-direction:column;gap:3px}
+.m span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+.m b{font-family:var(--display);font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.m i{display:block;height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.m i::after{content:"";display:block;height:100%;width:var(--w,0%);background:var(--c,var(--accent));transition:width .4s}
+.tabs{display:flex;gap:0;border-top:1px solid var(--rule);overflow-x:auto}
+.tab{flex:1 0 auto;min-height:44px;background:none;border:0;border-bottom:3px solid transparent;font-weight:600;color:var(--muted);padding:0 12px;cursor:pointer}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 0}
+.list{display:flex;flex-direction:column;gap:8px;padding-bottom:96px}
+.c{background:var(--sheet);border:1px solid var(--rule);border-left:5px solid var(--rule);border-radius:6px;padding:10px 12px;display:grid;gap:6px}
+.c.s-done{border-left-color:var(--green)}.c.s-fail{border-left-color:var(--red)}.c.s-warn{border-left-color:var(--amber)}.c.s-pull{border-left-color:var(--accent)}
+.c-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.c-id{font-family:var(--mono);font-weight:500;font-size:18px}
+.c-type{font-size:14px;color:var(--muted)}
+.c-h .badge{margin-left:auto}
+.ends{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;font-size:15px;background:none;border:0;padding:0;text-align:left;cursor:pointer;width:100%}
+.ends dt{font-family:var(--display);font-weight:600;font-size:13px;color:var(--muted);padding-top:2px}
+.ends dd{margin:0}
+.ends small{color:var(--muted);font-size:13px}
+.conn{font-family:var(--mono);font-size:11px;border:1px solid var(--rule);padding:0 5px;border-radius:2px;white-space:nowrap;margin-left:4px}
+.flag{font-size:13px;color:var(--red)}
+.qa{display:flex;gap:6px;flex-wrap:wrap}
+.qa button{flex:1 1 0;min-height:44px;border:1.5px solid var(--rule);background:var(--bg);border-radius:4px;font-weight:600;cursor:pointer;padding:0 8px;white-space:nowrap}
+.qa button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.qa button.pass[aria-pressed=true]{background:var(--green);border-color:var(--green)}
+.qa button.fail[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.meta-line{font-size:12px;color:var(--muted)}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgb(0 0 0/.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.scrim[hidden]{display:none}
+.sheet{background:var(--sheet);width:min(640px,100%);max-height:92dvh;overflow:auto;border-radius:12px 12px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.sheet h2{font-size:26px;font-family:var(--mono);font-weight:500}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 60px;min-height:48px;border:1.5px solid var(--rule);background:var(--bg);border-radius:4px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.seg button.pass[aria-pressed=true]{background:var(--green);border-color:var(--green)}
+.seg button.fail[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.seg button.warn[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#111}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hist{font-size:12px;color:var(--muted)}
+/* gate */
+.gate{max-width:420px;margin:12vh auto 0;display:grid;gap:14px;padding:0 16px}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:6px;display:flex;gap:14px;align-items:center;z-index:30;max-width:calc(100% - 24px);font-size:15px}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;min-height:36px;cursor:pointer}
+.issues{display:flex;flex-direction:column;gap:8px;padding-bottom:40px}
+.issue{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:10px 12px}
+.issue b{font-family:var(--display);color:var(--red);display:block}
+.menu{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 24px}
+@media(max-width:420px){.meters{gap:6px}.m b{font-size:15px}.two{grid-template-columns:1fr}}
+</style>
+</head><body>
+
+<div id="gate" class="gate" hidden>
+  <div class="note" style="font-family:var(--display);font-weight:600;letter-spacing:.06em">SWEETWATER INTEGRATION · WIRE PULL CHART</div>
+  <h1 id="gTitle" style="font-size:32px">Enter the project PIN</h1>
+  <p class="note" id="gNote">Your PM gave you a short PIN with this link. You only enter it once on this device.</p>
+  <form id="gForm" class="card" style="display:grid;gap:12px">
+    <div class="field"><label for="gPin">Project PIN</label><input class="in" id="gPin" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" required></div>
+    <div class="field"><label for="gName">Your name</label><input class="in" id="gName" autocomplete="name" required placeholder="First name and last initial"></div>
+    <button class="btn" type="submit" id="gGo">Open pull chart</button>
+    <div class="err" id="gErr" role="alert"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top"><div class="wrap">
+    <div class="tb">
+      <div><h1 id="pName">Project</h1><div class="sub"><span id="pNum"></span><span id="pRev"></span><button id="techBtn" style="background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer;min-height:28px"></button></div></div>
+      <button class="sync" id="sync" type="button" title="Sync now">Saved</button>
+    </div>
+    <div class="meters" id="meters"></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="pull" aria-selected="true" id="tPull">Pull</button>
+      <button class="tab" role="tab" data-tab="prefab" aria-selected="false" id="tPrefab">Rack prefab</button>
+      <button class="tab" role="tab" data-tab="issues" aria-selected="false" id="tIssues">Issues</button>
+      <button class="tab" role="tab" data-tab="more" aria-selected="false">More</button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <div class="tools" id="tools">
+      <input class="in" id="q" type="search" placeholder="Search wire #, device, room…" aria-label="Search cables">
+      <select class="in" id="f" aria-label="Filter by status" style="width:auto">
+        <option value="all">All</option><option value="todo">Not pulled</option><option value="pulled">Pulled, not terminated</option>
+        <option value="ready">Ready to test</option><option value="problem">Failed or retest</option><option value="done">Complete</option><option value="verify">Verify notes</option>
+      </select>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="issues" id="issues" hidden></div>
+    <div id="more" hidden style="display:grid;gap:14px;padding:12px 0 40px">
+      <div class="card" style="display:grid;gap:8px"><h3 style="font-size:20px">Project</h3><div id="pInfo" class="note"></div></div>
+      <div class="card" style="display:grid;gap:10px"><h3 style="font-size:20px">Export</h3>
+        <p class="note">A CSV of the full pull schedule and test results, for the closeout package or for opening in Excel.</p>
+        <div class="menu"><button class="btn ghost" id="csv" type="button">Download CSV</button></div></div>
+      <div class="card" style="display:grid;gap:10px"><h3 style="font-size:20px">This device</h3>
+        <p class="note">Changes save on this phone first and send when there's signal. Add this page to your home screen to open it like an app.</p>
+        <div class="menu"><button class="btn ghost" id="rename" type="button">Change my name</button><button class="btn danger" id="logout" type="button">Sign out of this project</button></div></div>
+    </div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle" id="sheet"></div></div>
+<div class="toast" id="toast" hidden role="status"><span id="tMsg"></span><button id="tUndo" type="button">Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug=decodeURIComponent(location.pathname.split("/")[2]||"").toLowerCase();
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}},del(k){try{localStorage.removeItem(k);}catch{}}};
+const K={tok:"wpc:tok:"+slug,data:"wpc:data:"+slug,q:"wpc:q:"+slug,tech:"wpc:tech",view:"wpc:view:"+slug};
+let token=LS.get(K.tok,null), tech=LS.get(K.tech,""), data=LS.get(K.data,null), queue=LS.get(K.q,[]);
+let view=LS.get(K.view,{tab:"pull",q:"",f:"all"}), syncing=false, online=navigator.onLine, lastErr="";
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+const fmtD=s=>{if(!s)return"";const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);return m?`${+m[2]}/${+m[3]}/${m[1]}`:s;};
+
+/* value of a field: newest queued edit wins over the server copy */
+function val(k,f){for(let i=queue.length-1;i>=0;i--){const c=queue[i];if(c.k===k&&c.f===f)return c.v;}return data?.state?.rows?.[k]?.[f]?.v||"";}
+function who(k,f){const q=[...queue].reverse().find(c=>c.k===k&&c.f===f);if(q)return{by:q.by,at:q.at};return data?.state?.rows?.[k]?.[f]||null;}
+function status(c){
+  const r=val(c.k,"result");
+  if(r==="Fail")return["FAILED – action needed","fail"];
+  if(r==="Retest")return["Retest pending","warn"];
+  if(r==="Pass"||r==="Pass*"||r==="N/A")return["Complete","done"];
+  if(c.prefab)return val(c.k,"built")==="Y"?["Built – ready to test","warn"]:["Not started",""];
+  if(val(c.k,"term")==="Y")return["Terminated – ready to test","warn"];
+  if(val(c.k,"pulled")==="Y")return["Pulled – not terminated","pull"];
+  return["Not started",""];
+}
+
+/* ---------- gate ---------- */
+async function api(path,opt={}){
+  const h={"content-type":"application/json"}; if(token)h["x-token"]=token;
+  const r=await fetch(path,{...opt,headers:{...h,...(opt.headers||{})},cache:"no-store"});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||("HTTP "+r.status));e.status=r.status;throw e;}
+  return j;
+}
+function showGate(msg){
+  $("#app").hidden=true;$("#gate").hidden=false;$("#gName").value=tech;$("#gErr").textContent=msg||"";
+  if(data?.meta)$("#gTitle").textContent=data.meta.project.projectName;
+  setTimeout(()=>$("#gPin").focus(),50);
+}
+$("#gForm").addEventListener("submit",async e=>{
+  e.preventDefault(); $("#gGo").disabled=true; $("#gErr").textContent="";
+  try{
+    const j=await api("/api/auth",{method:"POST",body:JSON.stringify({slug,pin:$("#gPin").value.trim()})});
+    token=j.token;LS.set(K.tok,token);tech=$("#gName").value.trim();LS.set(K.tech,tech);
+    $("#gate").hidden=true; await pull(true);
+  }catch(err){$("#gErr").textContent=err.status?err.message:"No signal. Connect once to unlock this project, then it works offline.";}
+  finally{$("#gGo").disabled=false;}
+});
+
+/* ---------- sync ---------- */
+function saveLocal(){LS.set(K.data,data);LS.set(K.q,queue);}
+function prune(){
+  const rows=data?.state?.rows||{};
+  queue=queue.filter(c=>{const s=rows[c.k]?.[c.f];return !(s&&s.at>=c.at);});
+}
+async function pull(first){
+  try{
+    const j=await api("/api/project?slug="+encodeURIComponent(slug));
+    data=j;prune();saveLocal();lastErr="";
+    if(first||$("#app").hidden){$("#app").hidden=false;render();}else render();
+    if(queue.length)push();
+  }catch(e){
+    if(e.status===401){token=null;LS.del(K.tok);showGate(data?"The PIN for this project has changed. Enter the new one.":"");return;}
+    if(e.status===404){document.body.innerHTML=`<div class="gate"><h1>Project not found</h1><p class="note">This link doesn't match a project in the field app. Check the link with your PM.</p></div>`;return;}
+    lastErr=e.message; if(data){$("#app").hidden=false;render();}else showGate("Can't reach the server. Connect once to load this project.");
+  }
+  paintSync();
+}
+async function push(){
+  if(syncing||!token)return; syncing=true; paintSync();
+  const sending=queue.slice(0,500);
+  try{
+    const j=await api("/api/sync",{method:"POST",body:JSON.stringify({slug,changes:sending})});
+    data.state=j.state; prune(); saveLocal(); lastErr=""; online=true;
+  }catch(e){ if(e.status===401){token=null;LS.del(K.tok);showGate("Enter the project PIN again.");} else {lastErr=e.message;online=false;} }
+  finally{syncing=false; render(); paintSync(); if(queue.length&&online&&queue.length>sending.length)setTimeout(push,300);}
+}
+function paintSync(){
+  const b=$("#sync"); if(!b)return;
+  b.className="sync"+(syncing?" wait":(!online||lastErr)&&queue.length?" off":queue.length?" wait":"");
+  b.textContent=syncing?"Saving…":queue.length?(online&&!lastErr?`${queue.length} to send`:`Offline · ${queue.length} waiting`):(!online?"Offline · all saved here":"All saved");
+}
+let pushT=null; const soon=()=>{clearTimeout(pushT);pushT=setTimeout(push,700);};
+addEventListener("online",()=>{online=true;push();pull();});
+addEventListener("offline",()=>{online=false;paintSync();});
+setInterval(()=>{if(document.visibilityState==="visible"&&token){queue.length?push():pull();}},20000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&token)pull();});
+$("#sync").addEventListener("click",()=>{queue.length?push():pull();});
+
+/* ---------- edits ---------- */
+let undoBuf=null;
+function set(k,changes,label){
+  const at=Date.now(), prev=changes.map(([f])=>[f,val(k,f)]);
+  changes.forEach(([f,v],i)=>queue.push({k,f,v,at:at+i,by:tech}));
+  saveLocal(); render(); soon();
+  if(label){undoBuf={k,prev};toast(label);}
+}
+function toast(msg){$("#tMsg").textContent=msg;$("#toast").hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$("#toast").hidden=true,5000);}
+$("#tUndo").addEventListener("click",()=>{if(undoBuf){set(undoBuf.k,undoBuf.prev);undoBuf=null;}$("#toast").hidden=true;});
+const cab=k=>data.meta.cables.find(c=>c.k===k);
+function togglePulled(k){const on=val(k,"pulled")!=="Y";const ch=[["pulled",on?"Y":"N"]];if(on){if(!val(k,"pullDate"))ch.push(["pullDate",today()]);if(!val(k,"pulledBy"))ch.push(["pulledBy",tech]);}set(k,ch,`${cab(k).id} ${on?"marked pulled":"set to not pulled"}`);}
+function toggleTerm(k){const on=val(k,"term")!=="Y";const ch=[["term",on?"Y":"N"]];if(on&&val(k,"pulled")!=="Y"){ch.push(["pulled","Y"]);if(!val(k,"pullDate"))ch.push(["pullDate",today()]);if(!val(k,"pulledBy"))ch.push(["pulledBy",tech]);}set(k,ch,`${cab(k).id} ${on?"marked terminated":"set to not terminated"}`);}
+function toggleBuilt(k){const on=val(k,"built")!=="Y";const ch=[["built",on?"Y":"N"]];if(on&&!val(k,"builtBy"))ch.push(["builtBy",tech]);set(k,ch,`${cab(k).id} ${on?"marked built":"set to not built"}`);}
+function setResult(k,r){const cur=val(k,"result");const v=cur===r?"":r;const ch=[["result",v]];if(v&&v!=="N/A"){ch.push(["testDate",today()]);ch.push(["testedBy",tech]);}set(k,ch,v?`${cab(k).id} result: ${v}`:`${cab(k).id} result cleared`);}
+
+/* ---------- render ---------- */
+function render(){
+  if(!data?.meta)return;
+  const m=data.meta, P=m.project, cs=m.cables, pull=cs.filter(c=>!c.prefab), pre=cs.filter(c=>c.prefab);
+  document.title=P.projectName+" · Wire Pull Chart";
+  $("#pName").textContent=P.projectName; $("#pNum").textContent=P.projectNumber?"Job "+P.projectNumber:"";
+  $("#pRev").textContent="Rev "+(m.revision||1); $("#techBtn").textContent=tech?"Tech: "+tech:"Set your name";
+  const n=(l,f,ok)=>l.filter(c=>ok(val(c.k,f))).length, pct=(a,b)=>b?Math.round(100*a/b):0;
+  const pu=n(pull,"pulled",v=>v==="Y"), te=n(pull,"term",v=>v==="Y"), pa=n(cs,"result",v=>v==="Pass"||v==="Pass*"||v==="N/A"), fa=n(cs,"result",v=>v==="Fail");
+  $("#meters").innerHTML=[["Pulled",pu,pull.length,""],["Terminated",te,pull.length,""],["Passed"+(fa?` · ${fa} failed`:""),pa,cs.length,fa?"var(--red)":"var(--green)"]]
+    .map(([l,a,b,c])=>`<div class="m"><span>${esc(l)}<b>${a}/${b}</b></span><i style="--w:${pct(a,b)}%;${c?`--c:${c}`:""}"></i></div>`).join("");
+  $("#tPull").textContent=`Pull (${pull.length})`; $("#tPrefab").textContent=`Rack prefab (${pre.length})`; $("#tIssues").textContent=`Issues (${m.issues.length})`;
+  $("#tPrefab").hidden=!pre.length;
+  document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",String(t.dataset.tab===view.tab)));
+  const lists=view.tab==="pull"||view.tab==="prefab";
+  $("#tools").hidden=!lists; $("#list").hidden=!lists; $("#issues").hidden=view.tab!=="issues"; $("#more").hidden=view.tab!=="more";
+  if(view.tab==="issues")$("#issues").innerHTML=m.issues.length?m.issues.map(i=>`<div class="issue"><b>${esc(i.kind)}</b>${esc(i.text)}</div>`).join(""):`<div class="empty">No drawing issues were flagged.</div>`;
+  if(view.tab==="more")$("#pInfo").innerHTML=[["Project",P.projectName],["Job #",P.projectNumber],["Client",P.client],["Site",P.site],["PM",P.pm],["Drawings",P.drawingRef],["Revision",`${m.revision||1} · updated ${new Date(m.updatedAt).toLocaleDateString()}`]].filter(r=>r[1]).map(([a,b])=>`<div><b>${esc(a)}:</b> ${esc(b)}</div>`).join("");
+  if(!lists)return;
+  const q=view.q.trim().toLowerCase(), src=view.tab==="prefab"?pre:pull;
+  const rows=src.filter(c=>{
+    if(q&&![c.id,c.type,c.fromRoom,c.fromDevice,c.toRoom,c.toDevice,c.note].join(" ").toLowerCase().includes(q))return false;
+    const s=status(c)[0], r=val(c.k,"result");
+    switch(view.f){case"todo":return c.prefab?val(c.k,"built")!=="Y":val(c.k,"pulled")!=="Y";
+      case"pulled":return !c.prefab&&val(c.k,"pulled")==="Y"&&val(c.k,"term")!=="Y";
+      case"ready":return /ready to test/i.test(s);case"problem":return r==="Fail"||r==="Retest";case"done":return s==="Complete";
+      case"verify":return /VERIFY|DUPLICATE/i.test(c.note);default:return true;}
+  });
+  $("#list").innerHTML=rows.length?rows.slice(0,400).map(card).join("")+(rows.length>400?`<div class="empty">Showing 400 of ${rows.length}. Search to narrow it down.</div>`:""):`<div class="empty">No cables match.</div>`;
+}
+function card(c){
+  const [s,cls]=status(c), r=val(c.k,"result"), notes=val(c.k,"notes");
+  const end=(room,dev,conn)=>`<dd>${esc(dev)||"—"}${conn?`<span class="conn">${esc(conn)}</span>`:""}<br><small>${esc(room)||"Room not shown on drawings"}</small></dd>`;
+  const btn=(act,lab,on,extra="")=>`<button type="button" data-act="${act}" data-k="${c.k}" aria-pressed="${on}" class="${extra}">${lab}</button>`;
+  return `<article class="c s-${cls||"none"}">
+    <div class="c-h"><span class="c-id">${esc(c.id)}</span><span class="c-type">${esc(c.type)}</span><span class="badge b-${cls||"none"}">${esc(s)}</span></div>
+    <button class="ends" type="button" data-act="open" data-k="${c.k}" aria-label="Edit ${esc(c.id)}"><dt>FROM</dt>${end(c.fromRoom,c.fromDevice,c.fromConn)}<dt>TO</dt>${end(c.toRoom,c.toDevice,c.toConn)}</button>
+    ${/VERIFY|DUPLICATE/i.test(c.note)?`<div class="flag">${esc(c.note)}</div>`:c.note?`<div class="meta-line">${esc(c.note)}</div>`:""}
+    ${notes?`<div class="meta-line">Field note: ${esc(notes)}</div>`:""}
+    <div class="qa">${c.prefab?btn("built","Built",val(c.k,"built")==="Y"):btn("pulled","Pulled",val(c.k,"pulled")==="Y")+btn("term","Terminated",val(c.k,"term")==="Y")}
+      ${btn("pass","Pass",r==="Pass"||r==="Pass*","pass")}${btn("fail","Fail",r==="Fail","fail")}${btn("open","More…",false)}</div>
+  </article>`;
+}
+$("#list").addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b)return; const k=b.dataset.k;
+  if(!tech&&b.dataset.act!=="open"){askName();return;}
+  ({pulled:()=>togglePulled(k),term:()=>toggleTerm(k),built:()=>toggleBuilt(k),pass:()=>setResult(k,"Pass"),fail:()=>setResult(k,"Fail"),open:()=>openSheet(k)})[b.dataset.act]?.();
+});
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{view.tab=t.dataset.tab;LS.set(K.view,view);render();scrollTo(0,0);}));
+$("#q").value=view.q;$("#f").value=view.f;
+$("#q").addEventListener("input",()=>{view.q=$("#q").value;LS.set(K.view,view);render();});
+$("#f").addEventListener("change",()=>{view.f=$("#f").value;LS.set(K.view,view);render();});
+
+/* ---------- edit sheet ---------- */
+function openSheet(k){
+  const c=cab(k); if(!c)return;
+  const seg=(f,opts)=>`<div class="seg" data-f="${f}">${opts.map(([v,l,cl])=>`<button type="button" data-v="${v}" class="${cl||""}" aria-pressed="${val(k,f)===v}">${l}</button>`).join("")}</div>`;
+  const stamp=f=>{const w=who(k,f);return w&&w.by?`<div class="hist">Last set by ${esc(w.by)} · ${new Date(w.at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</div>`:"";};
+  const txt=(f,l,type="text")=>`<div class="field"><label for="s-${f}">${l}</label><input class="in" id="s-${f}" data-f="${f}" type="${type}" value="${esc(val(k,f))}"></div>`;
+  $("#sheet").innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px"><h2 id="sTitle">${esc(c.id)}</h2><span class="c-type">${esc(c.type)}</span><button class="btn ghost" style="margin-left:auto" id="sClose" type="button">Done</button></div>
+    <dl class="ends" style="cursor:default"><dt>FROM</dt><dd>${esc(c.fromDevice)}${c.fromConn?`<span class="conn">${esc(c.fromConn)}</span>`:""}<br><small>${esc(c.fromRoom)||"Room not shown"}</small></dd>
+      <dt>TO</dt><dd>${esc(c.toDevice)}${c.toConn?`<span class="conn">${esc(c.toConn)}</span>`:""}<br><small>${esc(c.toRoom)||"Room not shown"}</small></dd></dl>
+    ${c.note||c.sheet?`<div class="meta-line">${esc([c.sheet&&"Sheet "+c.sheet,c.note].filter(Boolean).join(" · "))}</div>`:""}
+    ${c.prefab?`<div class="field"><span class="lbl">Built</span>${seg("built",[["Y","Yes"],["N","No"]])}${stamp("built")}</div>${txt("builtBy","Built by")}`
+      :`<div class="field"><span class="lbl">Pulled</span>${seg("pulled",[["Y","Yes"],["N","No"]])}${stamp("pulled")}</div>
+        <div class="two">${txt("pullDate","Pull date","date")}${txt("pulledBy","Pulled by")}</div>
+        <div class="field"><span class="lbl">Terminated</span>${seg("term",[["Y","Yes"],["N","No"]])}${stamp("term")}</div>`}
+    <div class="field"><span class="lbl">Test result</span>${seg("result",[["Pass","Pass","pass"],["Pass*","Pass*","pass"],["Fail","Fail","fail"],["Retest","Retest","warn"],["N/A","N/A"]])}${stamp("result")}
+      <span class="note">Pass* means passed within the tester's accuracy margin.</span></div>
+    <div class="two">${txt("testedBy","Tested by")}${txt("testDate","Test date","date")}</div>
+    <div class="field"><label for="s-notes">Notes</label><textarea class="in" id="s-notes" data-f="notes" rows="3">${esc(val(k,"notes"))}</textarea></div>`;
+  $("#scrim").hidden=false; $("#sheet").dataset.k=k; $("#sClose").focus();
+  $("#sClose").onclick=closeSheet;
+  $("#sheet").querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{
+    const b=e.target.closest("button"); if(!b)return; const f=g.dataset.f, v=b.dataset.v;
+    if(f==="pulled"){if((val(k,f)==="Y")!==(v==="Y"))togglePulled(k);}
+    else if(f==="term"){if((val(k,f)==="Y")!==(v==="Y"))toggleTerm(k);}
+    else if(f==="built"){if((val(k,f)==="Y")!==(v==="Y"))toggleBuilt(k);}
+    else setResult(k,v);
+    openSheet(k);
+  }));
+  $("#sheet").querySelectorAll("input[data-f],textarea[data-f]").forEach(i=>i.addEventListener("change",()=>{if(i.value!==val(k,i.dataset.f))set(k,[[i.dataset.f,i.value.trim()]]);}));
+}
+function closeSheet(){document.activeElement?.blur?.();$("#scrim").hidden=true;}
+$("#scrim").addEventListener("click",e=>{if(e.target.id==="scrim")closeSheet();});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#scrim").hidden)closeSheet();});
+
+/* ---------- name, export, sign out ---------- */
+function askName(after){
+  $("#sheet").innerHTML=`<h2 id="sTitle" style="font-family:var(--display);font-weight:600">Your name</h2><p class="note">It's saved with each cable you mark, like the Pulled by and Tested by columns.</p>
+    <form id="nForm" style="display:grid;gap:12px"><input class="in" id="nIn" value="${esc(tech)}" required placeholder="First name and last initial"><button class="btn" type="submit">Save</button></form>`;
+  $("#scrim").hidden=false; $("#nIn").focus();
+  $("#nForm").onsubmit=e=>{e.preventDefault();tech=$("#nIn").value.trim();LS.set(K.tech,tech);closeSheet();render();};
+}
+$("#techBtn").addEventListener("click",()=>askName());
+$("#rename").addEventListener("click",()=>askName());
+$("#logout").addEventListener("click",()=>{if(queue.length){toast(`Send your ${queue.length} waiting changes first.`);return;}LS.del(K.tok);LS.del(K.data);location.reload();});
+$("#csv").addEventListener("click",()=>{
+  const m=data.meta, cs=m.cables;
+  const H=["Cable ID","Cable Type","From Room","From Device / Port","From Connector","To Room","To Device / Port","To Connector","Prefab","Pulled","Pull Date","Pulled By","Terminated","Built","Built By","Result","Tested By","Test Date","Status","Drawing Note","Field Notes","Sheet"];
+  const q=v=>{v=String(v??"");return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;};
+  const lines=[H.join(",")].concat(cs.map(c=>[c.id,c.type,c.fromRoom,c.fromDevice,c.fromConn,c.toRoom,c.toDevice,c.toConn,c.prefab?"Y":"",val(c.k,"pulled"),fmtD(val(c.k,"pullDate")),val(c.k,"pulledBy"),val(c.k,"term"),val(c.k,"built"),val(c.k,"builtBy"),val(c.k,"result"),val(c.k,"testedBy"),fmtD(val(c.k,"testDate")),status(c)[0],c.note,val(c.k,"notes"),c.sheet].map(q).join(",")));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}));
+  a.download=(m.project.projectName||slug).replace(/[\\/:*?"<>|]+/g," ").trim()+" - Wire Pull Schedule.csv"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+
+/* ---------- start ---------- */
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+if(!slug)location.href="/";
+else if(!token){showGate(); if(!navigator.onLine)$("#gErr").textContent="No signal. Connect once to unlock this project.";}
+else{ if(data){$("#app").hidden=false;render();} pull(!data); }
+paintSync();
+}
+</script>
+</body></html>

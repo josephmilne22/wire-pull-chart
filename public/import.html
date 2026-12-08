@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E6B78">
+<title>Push to field app</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/app.css">
+<style>
+main{max-width:640px;margin:0 auto;padding:28px 16px 60px;display:grid;gap:16px}
+.eyebrow{font-family:var(--display);font-weight:600;letter-spacing:.08em;color:var(--accent);font-size:14px}
+h1{font-size:clamp(28px,6vw,40px)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:15px}.stats b{font-family:var(--display);font-size:24px;display:block}
+.link{font-family:var(--mono);font-size:15px;word-break:break-all;background:var(--accent-soft);padding:10px 12px;border-radius:4px}
+.pin{font-family:var(--mono);font-size:34px;letter-spacing:.2em}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head><body>
+<main>
+  <div class="eyebrow">SWEETWATER INTEGRATION · WIRE PULL CHART</div>
+  <h1 id="title">Push an approved chart to the field</h1>
+  <div id="err" class="err" role="alert"></div>
+
+  <form id="form" class="card" style="display:grid;gap:14px" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="grid">
+      <div class="field" style="grid-column:1/-1"><label for="name">Project name</label><input class="in" id="name" required></div>
+      <div class="field"><label for="num">Job #</label><input class="in" id="num"></div>
+      <div class="field"><label for="pm">Project manager</label><input class="in" id="pm"></div>
+      <div class="field" style="grid-column:1/-1"><label for="site">Site address</label><input class="in" id="site"></div>
+      <div class="field"><label for="slug">Link name</label><input class="in" id="slug" required pattern="[a-z0-9][a-z0-9-]{1,60}"><span class="note" id="slugNote"></span></div>
+      <div class="field"><label for="pin">Tech PIN (4 to 8 digits)</label><input class="in" id="pin" inputmode="numeric" pattern="[0-9]{4,8}"><span class="note" id="pinNote"></span></div>
+      <div class="field" style="grid-column:1/-1"><label for="key">Admin key</label><input class="in" id="key" type="password" autocomplete="current-password" required><span class="note">Saved on this device after the first push.</span></div>
+    </div>
+    <button class="btn" type="submit" id="go">Push to field app</button>
+  </form>
+
+  <div id="done" class="card" style="display:grid;gap:14px" hidden>
+    <h2 style="font-size:26px" id="doneTitle">Live in the field app</h2>
+    <div><div class="lbl">Tech link</div><div class="link" id="url"></div></div>
+    <div id="pinBox"><div class="lbl">PIN</div><div class="pin" id="pinOut"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" type="button" id="copy">Copy link and PIN</button>
+      <a class="btn ghost" id="open" href="/">Open it</a>
+      <a class="btn ghost" href="/">All projects</a>
+    </div>
+    <p class="note" id="copied"></p>
+  </div>
+
+  <div id="none" class="card" hidden><p>No chart came with this link. Use <b>Push to field app</b> in the Wire Pull Chart Builder after you approve a chart.</p><p style="margin-top:12px"><a class="btn ghost" href="/">All projects</a></p></div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}};
+const slugify=s=>String(s||"").toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g,"").replace(/[\s_]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,60);
+let P=null, existing=new Set();
+
+async function decode(h){
+  const b64=h.replace(/-/g,"+").replace(/_/g,"/"); const bin=atob(b64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const s=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(s).text());
+}
+async function loadProjects(){
+  const key=$("#key").value.trim(); if(!key)return;
+  try{const r=await fetch("/api/admin/projects",{headers:{"x-admin-key":key},cache:"no-store"}); if(!r.ok)return; const j=await r.json(); existing=new Set(j.projects.map(p=>p.slug)); slugHint();}catch{}
+}
+function slugHint(){
+  const ex=existing.has($("#slug").value);
+  $("#slugNote").textContent=ex?"This project exists. Pushing updates its cable list and keeps everything the techs filled in.":"New project.";
+  $("#pin").required=!ex; $("#pinNote").textContent=ex?"Leave blank to keep the current PIN.":"";
+  $("#go").textContent=ex?"Update in field app":"Push to field app";
+}
+(async()=>{
+  const m=/[#&]d=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if(!m){$("#none").hidden=false;return;}
+  try{P=await decode(m[1]);}catch(e){$("#err").textContent="This push link is damaged or cut off. Push it again from the builder.";return;}
+  history.replaceState(null,"",location.pathname);
+  const cs=P.cables||[], pre=cs.filter(c=>c.prefab).length, flag=cs.filter(c=>/VERIFY|DUPLICATE/i.test(c.note||"")).length, pr=P.project||{};
+  $("#stats").innerHTML=`<span><b>${cs.length}</b>cables</span><span><b>${cs.length-pre}</b>to pull</span><span><b>${pre}</b>rack prefab</span><span><b>${flag}</b>to verify</span><span><b>${(P.issues||[]).length}</b>drawing issues</span>`;
+  $("#name").value=pr.projectName||""; $("#num").value=pr.projectNumber||""; $("#site").value=pr.site||""; $("#pm").value=pr.pm||"";
+  $("#slug").value=slugify(pr.projectName||P.source||"project");
+  $("#pin").value=String(Math.floor(1000+Math.random()*9000));
+  $("#key").value=LS.get("wpc:admin","");
+  $("#form").hidden=false; slugHint(); loadProjects();
+})();
+$("#name").addEventListener("input",()=>{if(!$("#slug").dataset.touched){$("#slug").value=slugify($("#name").value);slugHint();}});
+$("#slug").addEventListener("input",()=>{$("#slug").dataset.touched=1;$("#slug").value=slugify($("#slug").value);slugHint();});
+$("#key").addEventListener("change",loadProjects);
+$("#form").addEventListener("submit",async e=>{
+  e.preventDefault(); $("#err").textContent=""; $("#go").disabled=true; $("#go").textContent="Pushing…";
+  const key=$("#key").value.trim(), pin=$("#pin").value.trim(), slug=$("#slug").value;
+  const body={slug,pin,project:{...(P.project||{}),projectName:$("#name").value.trim(),projectNumber:$("#num").value.trim(),site:$("#site").value.trim(),pm:$("#pm").value.trim()},cables:P.cables,issues:P.issues,source:P.source};
+  try{
+    const r=await fetch("/api/import",{method:"POST",headers:{"content-type":"application/json","x-admin-key":key},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({})); if(!r.ok)throw new Error(j.error||"The push failed. Try again.");
+    LS.set("wpc:admin",key);
+    const url=location.origin+j.path;
+    $("#form").hidden=true; $("#done").hidden=false; $("#title").textContent=body.project.projectName;
+    $("#doneTitle").textContent=j.created?`Live in the field app · ${j.cables} cables`:`Updated to revision ${j.revision} · ${j.cables} cables`;
+    $("#url").textContent=url; $("#open").href=j.path;
+    $("#pinBox").hidden=!pin; $("#pinOut").textContent=pin;
+    $("#copy").onclick=async()=>{const t=`${body.project.projectName} wire pull chart\n${url}${pin?`\nPIN: ${pin}`:""}`;try{await navigator.clipboard.writeText(t);$("#copied").textContent="Copied. Paste it into a text to the crew.";}catch{$("#copied").textContent="Copy didn't work here. Select the link above instead.";}};
+  }catch(err){$("#err").textContent=err.message;$("#go").disabled=false;slugHint();}
+});
+}
+</script>
+</body></html>

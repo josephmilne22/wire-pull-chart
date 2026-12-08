@@ -1,0 +1,11 @@
+{
+  "name": "wire-pull-chart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sweetwater Integration field wire pull chart and cable test report",
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
+  }
+}
