@@ -3,7 +3,7 @@
 import { send, slugOk, adminOk, listProjects, getMeta, putMeta, getState, deleteProject, hashPin } from "../../lib/store.js";
 const done = (row, f) => row && row[f] && row[f].v;
 export default async function handler(req, res) {
-  if (!adminOk(req)) return send(res, 401, { error: "Admin key is wrong or missing." });
+  if (!adminOk(req)) { await new Promise(r => setTimeout(r, 1500)); return send(res, 401, { error: "Admin key is wrong or missing." }); }
   if (req.method === "GET") {
     const slugs = await listProjects();
     const out = await Promise.all(slugs.map(async slug => {

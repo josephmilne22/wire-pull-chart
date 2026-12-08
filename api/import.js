@@ -5,7 +5,7 @@ import { send, slugOk, slugify, getMeta, putMeta, hashPin, adminOk, cableKey } f
 const t = (v, n = 200) => String(v ?? "").trim().slice(0, n);
 export default async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "POST only" });
-  if (!adminOk(req)) return send(res, 401, { error: "Admin key is wrong or missing." });
+  if (!adminOk(req)) { await new Promise(r => setTimeout(r, 1500)); return send(res, 401, { error: "Admin key is wrong or missing." }); }
   const b = req.body || {};
   const slug = slugify(b.slug || b.project?.projectName);
   if (!slugOk(slug)) return send(res, 400, { error: "Give the project a name." });
