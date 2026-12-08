@@ -262,13 +262,13 @@ function render(){
 function card(c){
   const [s,cls]=status(c), r=val(c.k,"result"), notes=val(c.k,"notes");
   const end=(room,dev,conn)=>`<dd>${esc(dev)||"—"}${conn?`<span class="conn">${esc(conn)}</span>`:""}<br><small>${esc(room)||"Room not shown on drawings"}</small></dd>`;
-  const btn=(act,lab,on,extra="")=>`<button type="button" data-act="${act}" data-k="${c.k}" aria-pressed="${on}" class="${extra}">${lab}</button>`;
+  const btn=(act,lab,on,extra="",aria="")=>`<button type="button" data-act="${act}" data-k="${c.k}" aria-pressed="${on}" class="${extra}"${aria?` aria-label="${aria} ${esc(c.id)}"`:""}>${lab}</button>`;
   return `<article class="c s-${cls||"none"}">
     <div class="c-h"><span class="c-id">${esc(c.id)}</span><span class="c-type">${esc(c.type)}</span><span class="badge b-${cls||"none"}">${esc(s)}</span></div>
     <button class="ends" type="button" data-act="open" data-k="${c.k}" aria-label="Edit ${esc(c.id)}"><dt>FROM</dt>${end(c.fromRoom,c.fromDevice,c.fromConn)}<dt>TO</dt>${end(c.toRoom,c.toDevice,c.toConn)}</button>
     ${/VERIFY|DUPLICATE/i.test(c.note)?`<div class="flag">${esc(c.note)}</div>`:c.note?`<div class="meta-line">${esc(c.note)}</div>`:""}
     ${notes?`<div class="meta-line">Field note: ${esc(notes)}</div>`:""}
-    <div class="qa">${c.prefab?btn("built","Built",val(c.k,"built")==="Y"):btn("pulled","Pulled",val(c.k,"pulled")==="Y")+btn("term","Terminated",val(c.k,"term")==="Y")}
+    <div class="qa">${c.prefab?btn("built","Built",val(c.k,"built")==="Y"):btn("pulled","Pulled",val(c.k,"pulled")==="Y")+btn("term","Term.",val(c.k,"term")==="Y","","Terminated")}
       ${btn("pass","Pass",r==="Pass"||r==="Pass*","pass")}${btn("fail","Fail",r==="Fail","fail")}${btn("open","More…",false)}</div>
   </article>`;
 }

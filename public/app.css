@@ -11,6 +11,7 @@
   --amber:light-dark(#8A5E00,#E2B24A);--amber-soft:light-dark(#FBF0D6,#33290F);--blue-soft:light-dark(#DDE5F3,#1B2638);
   --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;--body:"Source Sans 3","Segoe UI",Helvetica,Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);overflow-x:clip;padding-bottom:env(safe-area-inset-bottom,0)}
